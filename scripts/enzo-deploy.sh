@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild the roxene images on enzo.local (native amd64) and redeploy them into
-# the minikube node there.  usage: scripts/roxene-rocm-deploy.sh
+# the minikube node there.  usage: scripts/enzo-deploy.sh
 set -euo pipefail
 
 REMOTE="${ROXENE_REMOTE:-joexner@enzo.local}"
@@ -64,14 +64,14 @@ rm ~/tmp/*"
 #podman save docker.io/library/roxene-rocm:latest | minikube image load -
 #rm ~/tmp/*"
 
-#echo "==> building and loading the Jupyter notebook image"
-#ssh -o BatchMode=yes "$REMOTE" "set -euo pipefail
-#cd ~/${REMOTE_DIR}
-#podman build --target notebook -t docker.io/library/roxene-notebook:latest .
-#mkdir -p ~/tmp
-#export TMPDIR=~/tmp
-#podman save docker.io/library/roxene-notebook:latest | minikube image load -
-#rm ~/tmp/*"
+echo "==> building and loading the Jupyter notebook image"
+ssh -o BatchMode=yes "$REMOTE" "set -euo pipefail
+cd ~/${REMOTE_DIR}
+podman build --target notebook -t docker.io/library/roxene-notebook:latest .
+mkdir -p ~/tmp
+export TMPDIR=~/tmp
+podman save docker.io/library/roxene-notebook:latest | minikube image load -
+rm ~/tmp/*"
 
 echo "==> 4/4 refreshing certs and deploying"
 mkdir -p "${KUBE_DIR}"

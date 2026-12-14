@@ -4,9 +4,9 @@ import logging
 import uuid
 from sqlalchemy import ForeignKey, CHAR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from typing import Tuple, List
+from typing import Tuple
 
-# from .trial import Trial
+from .metrics import player_sync_timer
 from ..organism import Organism
 from ..persistence import EntityBase
 
@@ -55,7 +55,8 @@ class Player(EntityBase):
                     input_value = LOW_THRESHOLD
                 self.organism.set_input(input_label, input_value)
 
-        self.sync(timeout)
+        with player_sync_timer():
+            self.sync(timeout)
 
         max_output_value = None
         max_output_label = None

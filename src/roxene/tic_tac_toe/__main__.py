@@ -103,34 +103,40 @@ def run_worker(
         set_rng(worker_rng)
         iteration = 0
         while not stop_event.is_set() and (worker_trials is None or iteration < worker_trials):
-            trial: Trial | None = None
+            trial: Trial
             try:
-                logger.info("Building trial")
-                trial = env.start_trial()
-                logger.info(f"Starting trial, {env.count_trials(True, False)} trials running, {env.count_trials()} trials total")
-                t0 = time.monotonic()
-                trial.run()
-                duration = time.monotonic() - t0
-                logger.info("Trial complete, saving results")
-                env.complete_trial(trial)
-                metrics.record_trial(trial, duration)
-                logger.info(f"Finished trial {trial} with {len(trial.moves)} moves in {duration:.3f}s")
+                with metrics.trial_timer() as timer:
+                    with timer.loading():
+                        logger.info("Building trial")
+                        trial = env.start_trial()
+                        logger.info(f"Starting trial, {env.count_trials(True, False)} trials running, {env.count_trials()} trials total")
+                    with timer.running():
+                        trial.run()
+                    with timer.saving():
+                        logger.info("Trial complete, saving results")
+                        env.complete_trial(trial)
+                logger.info(f"Finished trial {trial} with {len(trial.moves)} moves in {timer.wall_seconds:.3f}s")
+                metrics.record_trial_outcomes(trial)
                 iteration += 1
 
-                rng = get_rng()
-                if rng.random() < husbandry_rate:
-                    culled = env.cull()
-                    if not culled:
-                        logger.info("Breed and cull skipped (no moves)")
-                    else:
-                        metrics.record_cull()
-                        logger.info(f"Cull succeeded, starting breeding")
-                        bred = False
-                        while not bred:
-                            bred = env.breed()
-                            logger.info(f"Breed {'succeeded' if bred else 'skipped (no moves), retrying...'}")
-                            if bred:
-                                metrics.record_breed()
+                if get_rng().random() < husbandry_rate:
+                    with metrics.husbandry_timer() as timer:
+                        with timer.culling():
+                            culled = env.cull()
+                        if culled:
+                            metrics.record_cull()
+                            logger.info("Cull succeeded, starting breeding")
+                            while True:
+                                with timer.breeding():
+                                    bred = env.breed()
+                                if bred:
+                                    metrics.record_breed()
+                                    break
+                                logger.info("Breed skipped (no moves), retrying...")
+                        else:
+                            logger.info("Breed and cull skipped (no moves)")
+                    logger.info(f"Husbandry done in {timer.wall_seconds:.3f}s")
+
             except Exception:
                 logger.exception("Exception while running worker, cleaning up trial...")
                 if trial is not None and trial.end_date is None:

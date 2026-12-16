@@ -32,7 +32,7 @@ class Trial(EntityBase):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     start_date: Mapped[datetime] = mapped_column(nullable=True)
-    end_date: Mapped[datetime] = mapped_column(nullable=True)
+    end_date: Mapped[datetime] = mapped_column(nullable=True, index=True)
 
     participants: Mapped[List[Player]] = relationship(Player, back_populates='trial', lazy="immediate")
     moves: Mapped[List[Move]] = relationship(Move, back_populates='trial', lazy="joined")

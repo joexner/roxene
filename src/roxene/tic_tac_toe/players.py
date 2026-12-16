@@ -25,8 +25,8 @@ class Player(EntityBase):
     __tablename__ = "player"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    trial_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trial.id"))
-    organism_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organism.id"))
+    trial_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trial.id"), index=True)
+    organism_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organism.id"), index=True)
     letter: Mapped[str] = mapped_column(CHAR(1), primary_key=True)
 
     trial: Mapped["Trial"] = relationship("Trial", back_populates='participants', lazy="joined")

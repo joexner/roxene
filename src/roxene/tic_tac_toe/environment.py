@@ -140,9 +140,10 @@ class Environment(object):
             return trial
 
     def complete_trial(self, trial: Trial):
-        with self.sessionmaker.begin() as session:
+        with self.sessionmaker(expire_on_commit=False) as session:
             trial.end_date = datetime.now()
-            session.merge(trial)
+            session.add(trial)
+            session.commit()
 
     def cull(self, num_to_compare: int = 10) -> bool:
         with self.sessionmaker.begin() as session:

@@ -15,7 +15,7 @@ class Move(EntityBase):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
 
-    trial_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('trial.id'))
+    trial_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('trial.id'), index=True)
     trial: Mapped['Trial'] = relationship('Trial', back_populates='moves')
 
     letter: Mapped[str] = mapped_column(CHAR(1))
@@ -26,7 +26,7 @@ class Move(EntityBase):
     outcomes: Mapped[Set[Outcome]] = mapped_column(OutcomeSet)
 
     # Human and fake players have no organism
-    organism_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey('organism.id'))
+    organism_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey('organism.id'), index=True)
     organism: Mapped[Optional['Organism']] = relationship('Organism')
 
     def __init__(self, player: "Player", initial_board_state: List[List[str]]):

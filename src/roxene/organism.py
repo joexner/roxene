@@ -94,14 +94,14 @@ class Organism(EntityBase):
         back_populates="organism",
         cascade="all, delete-orphan",
         collection_class=attribute_keyed_dict("name"),
-        lazy="joined",
+        lazy="selectin",
     )
 
     _outputs_map: Mapped[Dict[str, _Organism_Output]] = relationship(
         back_populates="organism",
         cascade="all, delete-orphan",
         collection_class=attribute_keyed_dict("name"),
-        lazy="joined",
+        lazy="selectin",
     )
 
     _cells_list: Mapped[List[_Organism_Cell]] = relationship(
@@ -109,7 +109,7 @@ class Organism(EntityBase):
         order_by="_Organism_Cell.ordinal",
         collection_class=ordering_list('ordinal'),
         cascade="all, delete-orphan",
-        lazy="joined",
+        lazy="selectin",
     )
 
     _unused_output_names_list: Mapped[List[_Organism_Unused_Output_Name]] = relationship(
@@ -117,7 +117,7 @@ class Organism(EntityBase):
         order_by="_Organism_Unused_Output_Name.ordinal",
         collection_class=ordering_list('ordinal'),
         cascade="all, delete-orphan",
-        lazy="joined",
+        lazy="selectin",
     )
 
     def __init__(self, input_names={}, output_names={}, genotype: Gene = None):

@@ -3,7 +3,7 @@ import time
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.expression import func
 
@@ -20,12 +20,14 @@ class Population:
         session.add(organism)
 
     def remove(self, organism_id_to_kill: uuid.UUID, session: Session):
-        organism = session.get(Organism, organism_id_to_kill)
-        if organism is None:
+        existing = session.execute(
+            select(Organism.deleted_date).where(Organism.id == organism_id_to_kill)).first()
+        if existing is None:
             raise ValueError(f"No organism with ID {organism_id_to_kill} found to delete.")
-        if organism.deleted_date is not None:
+        if existing[0] is not None:
             raise ValueError(f"Organism {organism_id_to_kill} is already removed.")
-        organism.deleted_date = datetime.now()
+        session.execute(update(Organism).where(Organism.id == organism_id_to_kill)
+                        .values(deleted_date=datetime.now()))
 
     def count(self, session: Session) -> int:
         """Count the total number of living organisms in the population."""

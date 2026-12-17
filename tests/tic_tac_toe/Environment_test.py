@@ -65,6 +65,19 @@ class Environment_test(unittest.TestCase):
         ended = Outcome.WIN in outcomes or Outcome.LOSE in outcomes
         self.assertTrue(ended, "Trial should have ended in a win or loss")
 
+    def test_complete_trial_sets_end_date(self):
+        """Verify complete_trial persists end_date and the object stays accessible post-commit."""
+        engine = get_engine()
+        env = Environment(engine)
+        o1, o2 = Organism(), Organism()
+        trial = Trial(Player(o1), Player(o2))
+        trial.run(queued_input=[(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)])
+        env.complete_trial(trial)
+        self.assertIsNotNone(trial.end_date)
+        with Session(engine) as session:
+            db_trial = session.get(Trial, trial.id)
+            self.assertIsNotNone(db_trial.end_date)
+
     @unittest.skip("Bails early w/ no trials and can't be bothered mocking them")
     def test_cull(self):
         # Build an environment with a larger population

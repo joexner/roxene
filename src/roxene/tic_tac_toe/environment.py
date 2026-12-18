@@ -132,9 +132,14 @@ class Environment(object):
             logger.debug(f"Saved trial {trial.id}")
 
             logger.debug("Loading organisms for trial")
+            # Bulk-load so the selectin collections batch across both organisms
+            organisms = session.scalars(
+                select(Organism).where(Organism.id.in_(org_ids))
+            ).unique().all()
+            organism_by_id = {organism.id: organism for organism in organisms}
             for player in players:
                 # Load the organisms so the trial can be played after this session is gone
-                player.organism = session.get(Organism, player.organism_id)
+                player.organism = organism_by_id[player.organism_id]
 
             logger.debug("Done starting trial")
             return trial

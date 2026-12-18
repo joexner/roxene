@@ -21,6 +21,9 @@ from ..util import set_rng, get_rng
 
 logger = logging.getLogger(__name__)
 
+# A breed can lose a duplicate-key race with a concurrent breeder; retrying re-samples
+MAX_BREED_FAILURES = 5
+
 parser = argparse.ArgumentParser(description='Play some tic-tac-toe')
 
 parser.add_argument("--role", choices=["init", "worker", "reaper"], default="worker",
@@ -117,7 +120,6 @@ def run_worker(
                         env.complete_trial(trial)
                 logger.info(f"Finished trial {trial} with {len(trial.moves)} moves in {timer.wall_seconds:.3f}s")
                 metrics.record_trial_outcomes(trial)
-                iteration += 1
 
                 if get_rng().random() < husbandry_rate:
                     with metrics.husbandry_timer() as timer:
@@ -126,9 +128,17 @@ def run_worker(
                         if culled:
                             metrics.record_cull()
                             logger.info("Cull succeeded, starting breeding")
+                            failures = 0
                             while True:
-                                with timer.breeding():
-                                    bred = env.breed()
+                                try:
+                                    with timer.breeding():
+                                        bred = env.breed()
+                                except Exception:
+                                    failures += 1
+                                    logger.exception("Breed failed (%d/%d)", failures, MAX_BREED_FAILURES)
+                                    if failures >= MAX_BREED_FAILURES:
+                                        break
+                                    continue
                                 if bred:
                                     metrics.record_breed()
                                     break

@@ -1,11 +1,11 @@
 import unittest
-from typing import List
 
 from numpy.random import default_rng
 from sqlalchemy import create_engine
+
 from sqlalchemy.orm import Session
 
-from roxene import EntityBase, Gene
+from roxene import EntityBase
 from roxene.genes import CompositeGene, RotateCells
 from roxene.mutagens import PushDown
 from roxene.util import set_rng
@@ -17,11 +17,18 @@ class PushDownMutagen_test(unittest.TestCase):
 
     def setUp(self):
         set_rng(default_rng(SEED))
+        self.engine = create_engine("sqlite://")
+        EntityBase.metadata.create_all(self.engine)
+
+    def tearDown(self):
+        self.engine.dispose()
 
     def test_basic(self):
         original_gene = RotateCells()
         mutagen = PushDown(1.0)
-        mutant = mutagen.mutate(original_gene)
+        with Session(self.engine) as session:
+            session.add(mutagen)
+            mutant = mutagen.mutate(original_gene, session)
         self.assertIsInstance(mutant, CompositeGene)
         self.assertEqual(mutant.iterations, 1)
         self.assertEqual(len(mutant.child_genes), 1)
@@ -31,7 +38,9 @@ class PushDownMutagen_test(unittest.TestCase):
         original_child_gene = RotateCells()
         original_gene = CompositeGene(child_genes=[original_child_gene], iterations=5)
         mutagen = PushDown(1.0)
-        mutant = mutagen.mutate(original_gene)
+        with Session(self.engine) as session:
+            session.add(mutagen)
+            mutant = mutagen.mutate(original_gene, session)
         self.assertIsInstance(mutant, CompositeGene)
         self.assertEqual(mutant.iterations, 1)
         self.assertEqual(len(mutant.child_genes), 1)
@@ -49,7 +58,9 @@ class PushDownMutagen_test(unittest.TestCase):
         child_gene = RotateCells(RotateCells.Direction.FORWARD)
         original_gene = CompositeGene(child_genes=[child_gene], iterations=1)
         mutagen = PushDown(1.0)  # 100% susceptibility
-        mutant = mutagen.mutate(original_gene)
+        with Session(self.engine) as session:
+            session.add(mutagen)
+            mutant = mutagen.mutate(original_gene, session)
         # Should not be wrapped - still has iterations=1
         self.assertIsInstance(mutant, CompositeGene)
         self.assertEqual(mutant.iterations, 1)

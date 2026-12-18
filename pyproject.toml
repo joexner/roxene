@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy>=2.1.8",
     "pg8000>=1.31.6",
     "prometheus-client>=0.26.0",
+    "cachetools>=8.0.5",
 ]
 
 [project.optional-dependencies]

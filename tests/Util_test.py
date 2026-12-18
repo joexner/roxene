@@ -33,3 +33,15 @@ class Util_test(unittest.TestCase):
             y = wiggle(0.001, 0.03)
             self.assertTrue(np.isfinite(y))
             self.assertLessEqual(abs(y), F16_MAX)
+
+    def test_wiggle_zero_passes_through(self):
+        """Zero has no magnitude to scale, but absolute_wiggle still perturbs it"""
+        set_rng(default_rng(SEED))
+        with np.errstate(divide="raise"):
+            self.assertEqual(float(wiggle(0.0, 0.01)), 0.0)
+            zeros = wiggle(np.zeros(4), 0.01)
+            wiggled_zeros = wiggle(np.zeros(4), 0.01, 1.0)
+        self.assertEqual(zeros.dtype, NP_PRECISION)
+        np.testing.assert_array_equal(zeros, np.zeros(4, dtype=NP_PRECISION))
+        self.assertTrue(np.isfinite(wiggled_zeros).all())
+        self.assertTrue(np.any(wiggled_zeros != 0), "absolute_wiggle must still apply to zeros")

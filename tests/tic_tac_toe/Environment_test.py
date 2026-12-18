@@ -5,7 +5,8 @@ from numpy.random import default_rng
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from roxene import Organism
+from roxene import Mutagen, Organism
+from roxene.mutagen import _Mutagen_Susceptibility
 from roxene.mutagens import WiggleCreateNeuron, CNLayer
 from roxene.tic_tac_toe import Trial, Player, Environment, Outcome
 from roxene.util import set_rng
@@ -147,11 +148,14 @@ class Environment_test(unittest.TestCase):
         self.assertEqual(count_after, count_before + num_to_breed)
 
     def test_clone(self):
+        """Cloning yields a mutated organism and commits susceptibility rows via the ORM"""
         engine: Engine = get_engine()
         env = Environment(engine)
 
-        # Add a mutagen to ensure mutation occurs during cloning
+        # Mutagens ensure mutation occurs during cloning
         env.add_mutagen(WiggleCreateNeuron(CNLayer.input_initial_value, base_susceptibility=1.0))
+        env.add_mutagen(WiggleCreateNeuron(CNLayer.input_hidden, base_susceptibility=1.0))
+        env.add_mutagen(WiggleCreateNeuron(CNLayer.hidden_output, base_susceptibility=1.0))
 
         # Create a single organism to clone
         env.populate(1)
@@ -166,12 +170,24 @@ class Environment_test(unittest.TestCase):
             # Test clone with mutation (default behavior)
             clone = env.clone(original_id, session)
 
-        # Verify the clone is a new organism (different ID)
-        self.assertIsNot(clone, original_organism)
-        self.assertNotEqual(clone.id, original_id)
+            # Verify the clone is a new organism (different ID)
+            self.assertIsNot(clone, original_organism)
+            self.assertNotEqual(clone.id, original_id)
 
-        # Verify the clone is functional and has a different genotype (due to mutation)
-        self.assertIsNotNone(clone.genotype)
-        self.assertIsNot(clone.genotype, original_genotype)
-        self.assertGreaterEqual(len(clone.cells), 0)
+            # Verify the clone is functional and has a different genotype (due to mutation)
+            self.assertIsNotNone(clone.genotype)
+            self.assertIsNot(clone.genotype, original_genotype)
+            self.assertGreaterEqual(len(clone.cells), 0)
+
+            env.population.add(clone, session)
+            session.commit()
+
+        # Verify each mutagen's susceptibility rows were committed by the ORM
+        with Session(engine) as session:
+            mutagen_ids = set(session.scalars(select(Mutagen.id)).all())
+            rows = session.scalars(
+                select(_Mutagen_Susceptibility)
+                .where(_Mutagen_Susceptibility.mutagen_id.in_(mutagen_ids))).all()
+            self.assertGreater(len(rows), 0)
+            self.assertEqual({r.mutagen_id for r in rows}, mutagen_ids)
 

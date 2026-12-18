@@ -197,8 +197,11 @@ class Environment(object):
             logger.info(f"Cloning organism at index {index_to_clone} of {num_to_compare}")
 
             organism_id_to_breed = sorted_orgs_and_scores[index_to_clone][0]
-            new_organism = self.clone(organism_id_to_breed, session)
-            self.population.add(new_organism, session)
+            # One scope per breed: mutate() lazy-loads child_genes and stages INSERTs
+            # which would otherwise autoflush mid-walk
+            with session.no_autoflush:
+                new_organism = self.clone(organism_id_to_breed, session)
+                self.population.add(new_organism, session)
 
             logger.info(f"Bred organism {new_organism.id} from {organism_id_to_breed}")
             return True
@@ -210,7 +213,7 @@ class Environment(object):
         clone_genotype = original_genotype
         if mutate:
             for mutagen in self.get_mutagens(session):
-                clone_genotype = mutagen.mutate(clone_genotype)
+                clone_genotype = mutagen.mutate(clone_genotype, session)
         return Organism(REQUIRED_INPUTS, REQUIRED_OUTPUTS, clone_genotype)
 
     def score_move(self, move):

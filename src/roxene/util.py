@@ -1,7 +1,7 @@
 import threading
 from typing import Dict
 
-from numpy import ndarray, sign, exp, log, clip, finfo
+from numpy import ndarray, sign, exp, log, clip, finfo, where
 from numpy.random import Generator
 
 from .constants import NP_PRECISION
@@ -51,11 +51,12 @@ def random_neuron_state(input_size=10, feedback_size=10, hidden_size=10, rng: Ge
 
 def wiggle(x, log_wiggle, absolute_wiggle = None, rng: Generator = None):
     """
-    Randomly vary a value x != 0 by
+    Randomly vary a value x by
     y = e^ln(x +/- log_wiggle) +/- absolute_wiggle
     keeping the sign
     """
     rng = rng or get_rng()
-    log_wiggled = sign(x) * exp(rng.normal(log(abs(x)), log_wiggle))
+    magnitude = abs(x)
+    log_wiggled = sign(x) * exp(rng.normal(log(where(magnitude > 0, magnitude, 1.0)), log_wiggle))
     wiggled = rng.normal(log_wiggled, absolute_wiggle) if absolute_wiggle else log_wiggled
     return clamp_to_precision(wiggled)

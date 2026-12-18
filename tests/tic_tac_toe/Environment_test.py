@@ -1,5 +1,7 @@
 import logging
 import unittest
+import uuid
+from unittest.mock import patch
 
 from numpy.random import default_rng
 from sqlalchemy import Engine, select
@@ -13,6 +15,18 @@ from roxene.util import set_rng
 from util import get_engine
 
 SEED = 11235
+
+
+class _FakeMove:
+    def __init__(self, organism_id):
+        self.organism_id = organism_id
+        self.outcomes = [Outcome.VALID_MOVE]
+
+
+def _duplicate_selectees(unique: int, total: int) -> list:
+    """Stand in for offset-shifted sampling, which can hand back the same organism twice."""
+    ids = [uuid.uuid4() for _ in range(unique)]
+    return [ids[i % unique] for i in range(total)]
 
 
 class Environment_test(unittest.TestCase):
@@ -190,4 +204,31 @@ class Environment_test(unittest.TestCase):
                 .where(_Mutagen_Susceptibility.mutagen_id.in_(mutagen_ids))).all()
             self.assertGreater(len(rows), 0)
             self.assertEqual({r.mutagen_id for r in rows}, mutagen_ids)
+
+    def test_cull_survives_duplicate_selectees(self):
+        """Duplicate picks collapse the score dict, so cull must index by the real length."""
+        env = Environment(get_engine())
+        dupes = _duplicate_selectees(unique=3, total=6)
+        moves = [_FakeMove(oid) for oid in dupes]
+
+        # Only 3 unique organisms back a num_to_compare of 10, so the pre-fix index
+        # ran off the end of the 3-element list about 45% of the time.
+        with patch.object(env.population, "sample", return_value=dupes), \
+                patch.object(env, "get_relevant_moves", return_value=moves), \
+                patch.object(env.population, "remove"):
+            for _ in range(200):
+                self.assertIn(env.cull(num_to_compare=10), (True, False))
+
+    def test_breed_survives_duplicate_selectees(self):
+        """breed() shares cull()'s index math and needs the same guard."""
+        env = Environment(get_engine())
+        dupes = _duplicate_selectees(unique=3, total=6)
+        moves = [_FakeMove(oid) for oid in dupes]
+
+        with patch.object(env.population, "sample", return_value=dupes), \
+                patch.object(env, "get_relevant_moves", return_value=moves), \
+                patch.object(env, "clone", return_value=Organism()), \
+                patch.object(env.population, "add"):
+            for _ in range(200):
+                self.assertIn(env.breed(num_to_compare=10), (True, False))
 

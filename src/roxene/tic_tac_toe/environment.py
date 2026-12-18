@@ -163,8 +163,14 @@ class Environment(object):
             # Put the least-fit Organisms at the front of the list
             sorted_orgs_and_scores = sorted(selectee_scores.items(), key=lambda item: item[1])
 
-            index_to_kill = int((get_rng().random() ** 2) * num_to_compare)  # Squaring the random number to skew it towards the lower end
-            logger.info(f"Removing organism at index {index_to_kill} of {num_to_compare}")
+            # selectee_scores is keyed by organism id, so duplicate picks collapse and
+            # the list can be shorter than num_to_compare. Index against the real length.
+            num_selectees = len(sorted_orgs_and_scores)
+            if num_selectees == 0:
+                return False
+
+            index_to_kill = int((get_rng().random() ** 2) * num_selectees)  # Squaring the random number to skew it towards the lower end
+            logger.info(f"Removing organism at index {index_to_kill} of {num_selectees}")
 
             organism_id_to_kill = sorted_orgs_and_scores[index_to_kill][0]
             self.population.remove(organism_id_to_kill, session)
@@ -193,8 +199,12 @@ class Environment(object):
             # Squaring the random number skews it towards the front,
             # but don't just take the very fittest always
             #TODO: Examine / parameterize this
-            index_to_clone = int((get_rng().random() ** 2) * num_to_compare)
-            logger.info(f"Cloning organism at index {index_to_clone} of {num_to_compare}")
+            num_selectees = len(sorted_orgs_and_scores)
+            if num_selectees == 0:
+                return False
+
+            index_to_clone = int((get_rng().random() ** 2) * num_selectees)
+            logger.info(f"Cloning organism at index {index_to_clone} of {num_selectees}")
 
             organism_id_to_breed = sorted_orgs_and_scores[index_to_clone][0]
             # One scope per breed: mutate() lazy-loads child_genes and stages INSERTs

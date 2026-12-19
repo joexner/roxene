@@ -54,34 +54,50 @@ class Population:
         if num_candidates < num_to_select:
             raise ValueError(f"Only {num_candidates} candidates available, not enough candidates to select {num_to_select} organisms. ")
 
-        indexes = []
-        results = []
-        for _ in range(num_to_select):
+        # Two-phase claim. Phase 1 draws candidates with a plain (lock-free) SELECT at a
+        # random offset; phase 2 locks exactly those candidates by ID. Never combine
+        # OFFSET with FOR UPDATE: the lock is applied to every row the scan passes
+        # through, not just the returned one, and those locks are held until commit.
+        # With a random offset that locked ~half the table per call, and the retry
+        # loop held the locks across attempts, so every empty retry poisoned the
+        # candidate pool for all concurrent workers (claim storm, ~97% of rows
+        # unclaimable, hundreds of empty round-trips per sample()).
+        results: list[uuid.UUID] = []
+        claimed: set[uuid.UUID] = set()
+        max_attempts = num_to_select * 5 + 5
+        attempts = 0
+        while len(results) < num_to_select and attempts < max_attempts:
+            attempts += 1
             idx = get_rng().integers(0, num_candidates)
-            while idx in indexes:
-                idx = get_rng().integers(0, num_candidates)
-            indexes.append(idx)
-
-        for idx in indexes:
-            stmt_with_offset = candidate_select_stmt.offset(idx).limit(1)
+            batch_size = min(num_candidates, num_to_select * 2)
+            candidates = session.scalars(candidate_select_stmt.offset(idx).limit(batch_size)).all()
+            candidates = [oid for oid in candidates if oid not in claimed]
+            if not candidates:
+                continue
             if idle_only:
-                # Lock the row we're about to claim so concurrent workers can't pick the same organism.
-                stmt_with_offset = stmt_with_offset.with_for_update(skip_locked=True)
+                # Lock only the drawn candidates so concurrent workers can't pick the
+                # same organism. SKIP LOCKED drops the ones another worker already
+                # holds; the loop below draws a fresh batch for any shortfall.
+                lockable = session.scalars(
+                    select(Organism.id)
+                    .where(Organism.id.in_(candidates))
+                    .with_for_update(skip_locked=True)
+                ).all()
+            else:
+                lockable = candidates
             if logger.isEnabledFor(logging.DEBUG):
-                start = time.perf_counter()
-            # SKIP LOCKED can return zero rows if another worker holds the lock
-            # on this index, so retry with a fresh random index until we get one.
-            while True:
-                result = session.scalars(stmt_with_offset).unique().all()
-                if result:
+                logger.debug(f"Organism fetch attempt {attempts} locked {len(lockable)}/{len(candidates)}")
+            for organism_id in lockable:
+                if organism_id not in claimed:
+                    claimed.add(organism_id)
+                    results.append(organism_id)
+                if len(results) >= num_to_select:
                     break
-                idx = get_rng().integers(0, num_candidates)
-                stmt_with_offset = candidate_select_stmt.offset(idx).limit(1)
-                if idle_only:
-                    stmt_with_offset = stmt_with_offset.with_for_update(skip_locked=True)
-            if logger.isEnabledFor(logging.DEBUG):
-                end = time.perf_counter()
-                logger.debug(f"Organism fetch took {end - start} seconds")
-            results.append(result[0])
+
+        if len(results) < num_to_select:
+            raise ValueError(
+                f"Could not claim {num_to_select} organisms in {attempts} attempts "
+                f"(got {len(results)}); the population may be exhausted or heavily contended."
+            )
 
         return results

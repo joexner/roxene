@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from sqlalchemy import ForeignKey, Integer, String, DateTime
+from sqlalchemy import ForeignKey, Integer, String, DateTime, Index, text
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.orderinglist import ordering_list
 from sqlalchemy.orm import Mapped, mapped_column, relationship, attribute_keyed_dict
@@ -76,6 +76,10 @@ class _Organism_Unused_Output_Name(EntityBase):
 
 class Organism(EntityBase):
     __tablename__ = "organism"
+    # Partial index over live rows only for population.sample()
+    __table_args__ = (
+        Index("ix_organism_live_id", "id", postgresql_where=text("deleted_date IS NULL")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     created_date: Mapped[datetime] = mapped_column(DateTime)

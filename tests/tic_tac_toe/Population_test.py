@@ -284,3 +284,20 @@ class Population_test(unittest.TestCase):
             pop.remove(organisms[2].id, session)
             pop.remove(organisms[0].id, session)
             self.assertEqual(1, pop.count(session))
+
+    def test_sample_draws_uniformly_not_id_adjacent(self):
+        """Goofy regression test to keep optimizers from doing that dumb thing where they pick adjacent IDs"""
+        engine = get_engine()
+        seshmaker = sessionmaker(engine)
+        pop = Population()
+        num_orgs = 60
+        with seshmaker.begin() as session:
+            for _ in range(num_orgs):
+                pop.add(Organism(), session)
+            pairs = set()
+            for _ in range(400):
+                a_id, b_id = pop.sample(2, False, session)
+                pairs.add(frozenset((a_id, b_id)))
+        # Uniform over 60 organisms yields ~350 distinct pairs in 400 draws; an ID-adjacent
+        # window can only produce the 59 neighbor pairs. Floor sits safely between the two.
+        self.assertGreater(len(pairs), 200)

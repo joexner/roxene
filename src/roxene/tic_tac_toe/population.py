@@ -54,39 +54,42 @@ class Population:
         if num_candidates < num_to_select:
             raise ValueError(f"Only {num_candidates} candidates available, not enough candidates to select {num_to_select} organisms. ")
 
-        # Two-phase claim. Phase 1 draws candidates with a plain (lock-free) SELECT at a
-        # random offset; phase 2 locks exactly those candidates by ID. Never combine
-        # OFFSET with FOR UPDATE: the lock is applied to every row the scan passes
-        # through, not just the returned one, and those locks are held until commit.
-        # With a random offset that locked ~half the table per call, and the retry
-        # loop held the locks across attempts, so every empty retry poisoned the
-        # candidate pool for all concurrent workers (claim storm, ~97% of rows
-        # unclaimable, hundreds of empty round-trips per sample()).
+        # Two-phase claim: phase 1 draws distinct random offsets (worker RNG) and fetches IDs
+        # lock-free -- uniform over the population; phase 2 locks just those IDs by ID list.
         results: list[uuid.UUID] = []
         claimed: set[uuid.UUID] = set()
         max_attempts = num_to_select * 5 + 5
         attempts = 0
         while len(results) < num_to_select and attempts < max_attempts:
             attempts += 1
-            idx = get_rng().integers(0, num_candidates)
-            batch_size = min(num_candidates, num_to_select * 2)
-            candidates = session.scalars(candidate_select_stmt.offset(idx).limit(batch_size)).all()
-            candidates = [oid for oid in candidates if oid not in claimed]
-            if not candidates:
+            # Phase 1 (lock-free): distinct random offsets, one candidate ID each.
+            offsets: list[int] = []
+            seen: set[int] = set()
+            while len(offsets) < num_to_select:
+                idx = int(get_rng().integers(0, num_candidates))
+                if idx in seen:
+                    continue
+                seen.add(idx)
+                offsets.append(idx)
+            drawn: list[uuid.UUID] = []
+            for idx in offsets:
+                row = session.scalars(candidate_select_stmt.offset(idx).limit(1)).first()
+                if row is not None:
+                    drawn.append(row)
+            if not drawn:
                 continue
+            # Phase 2: lock only the drawn IDs. Never FOR UPDATE an OFFSET -- it locks
+            # every row the scan passes through (that was the claim storm).
             if idle_only:
-                # Lock only the drawn candidates so concurrent workers can't pick the
-                # same organism. SKIP LOCKED drops the ones another worker already
-                # holds; the loop below draws a fresh batch for any shortfall.
                 lockable = session.scalars(
                     select(Organism.id)
-                    .where(Organism.id.in_(candidates))
+                    .where(Organism.id.in_(drawn))
                     .with_for_update(skip_locked=True)
                 ).all()
             else:
-                lockable = candidates
+                lockable = drawn
             if logger.isEnabledFor(logging.DEBUG):
-                logger.debug(f"Organism fetch attempt {attempts} locked {len(lockable)}/{len(candidates)}")
+                logger.debug(f"Organism fetch attempt {attempts} locked {len(lockable)}/{len(drawn)}")
             for organism_id in lockable:
                 if organism_id not in claimed:
                     claimed.add(organism_id)

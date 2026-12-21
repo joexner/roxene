@@ -112,7 +112,7 @@ def run_worker(
                     with timer.loading():
                         logger.info("Building trial")
                         trial = env.start_trial()
-                        logger.info(f"Starting trial, {env.count_trials(True, False)} trials running, {env.count_trials()} trials total")
+                        logger.info(f"Starting trial, {env.count_trials(True, False)} trials running")
                     with timer.running():
                         trial.run()
                     with timer.saving():

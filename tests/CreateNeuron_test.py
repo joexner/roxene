@@ -6,9 +6,15 @@ from sqlalchemy.orm import Session
 
 from roxene import Organism, random_neuron_state, EntityBase
 from roxene.genes import CreateNeuron
+from roxene.util import set_rng
+
+SEED = 7624387
 
 
 class CreateNeuron_test(unittest.TestCase):
+
+    def setUp(self):
+        set_rng(default_rng(SEED))
 
     def test_execute(self, input_size=12, feedback_size=3, hidden_size=38):
         org = Organism()
@@ -60,9 +66,8 @@ class CreateNeuron_test(unittest.TestCase):
     def test_persistence(self):
         engine = create_engine("sqlite://")
         EntityBase.metadata.create_all(engine)
-        rng = default_rng(seed=7624387)
 
-        state = random_neuron_state(rng=rng)
+        state = random_neuron_state()
         cn = CreateNeuron(**state)
 
         cn_id = cn.id

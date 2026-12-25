@@ -16,6 +16,9 @@ SEED = 235869903
 
 class Trial_test(unittest.TestCase):
 
+    def setUp(self):
+        set_rng(default_rng(seed=SEED))
+
     def test_occupied_square(self):
         p1 = Player()
         p2 = Player()
@@ -46,8 +49,6 @@ class Trial_test(unittest.TestCase):
         self.assertTrue(all(move.outcomes=={Outcome.VALID_MOVE} for move in trial.moves))
 
     def test_save_trial_before_run(self):
-        set_rng(default_rng(seed=SEED))
-
         engine = create_engine("sqlite://")
         roxene.EntityBase.metadata.create_all(engine)
 
@@ -80,8 +81,6 @@ class Trial_test(unittest.TestCase):
             self.assertEqual(trial_2.id, trial_id)
 
     def test_save_trial_before_and_after_run(self):
-        set_rng(default_rng(seed=SEED))
-
         engine = create_engine("sqlite://")
         roxene.EntityBase.metadata.create_all(engine)
 

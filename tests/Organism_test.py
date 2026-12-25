@@ -2,18 +2,22 @@ from unittest import TestCase
 from unittest.mock import Mock
 from uuid import UUID
 
-from numpy.random import default_rng, Generator
+from numpy.random import default_rng
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from roxene import Gene, Organism, random_neuron_state, Neuron
 from roxene.genes import CreateNeuron, CompositeGene
 from roxene.persistence import EntityBase
+from roxene.util import get_rng, set_rng
 
 SEED = 22049456
 
 
 class Organism_test(TestCase):
+
+    def setUp(self):
+        set_rng(default_rng(SEED))
 
     def test_constructor_genoytpe(self):
         root_gene = Mock(Gene)
@@ -31,16 +35,14 @@ class Organism_test(TestCase):
 
     def test_io(self):
 
-        rng: Generator = default_rng(SEED)
-
         input_names = {'I_0', 'I_1', 'I_2'}
         output_names = {'O1', '02'}
-        gene = CreateNeuron(**random_neuron_state(rng=rng))
+        gene = CreateNeuron(**random_neuron_state())
         organism = Organism(input_names, output_names, CompositeGene(child_genes=[gene], iterations=10))
 
 
         for input_name in input_names:
-            organism.set_input(input_name, rng.random())
+            organism.set_input(input_name, get_rng().random())
         for output_name in output_names:
             organism.get_output(output_name)
 
@@ -111,8 +113,6 @@ class Organism_test(TestCase):
 
     def test_save_organism_outputs(self):
 
-        rng: Generator = default_rng(SEED)
-
         engine = create_engine("sqlite://")
 
         EntityBase.metadata.create_all(engine)
@@ -124,7 +124,7 @@ class Organism_test(TestCase):
         oid = UUID(o1.id.hex)
         print(oid)
         for n in range(len(output_names)):
-            neuron = Neuron(**random_neuron_state(rng=rng))
+            neuron = Neuron(**random_neuron_state())
             o1.addNeuron(neuron)
 
         initial_outputs = [o1.get_output(label) for label in output_names]
@@ -145,8 +145,6 @@ class Organism_test(TestCase):
 
     def test_save_organism_cells(self):
 
-        rng: Generator = default_rng(SEED)
-
         NUM_NEURONS = 2
 
         engine = create_engine("sqlite://")
@@ -162,7 +160,7 @@ class Organism_test(TestCase):
         cell_ids = [cell.id for cell in o1.cells]
 
         for n in range(NUM_NEURONS):
-            neuron = Neuron(**random_neuron_state(rng=rng))
+            neuron = Neuron(**random_neuron_state())
             o1.addNeuron(neuron)
             cell_ids.insert(0, neuron.id)
 
@@ -174,7 +172,7 @@ class Organism_test(TestCase):
         with Session(engine) as session:
             with session.begin() as txn:
                 o2 = session.get(Organism, oid)
-                neuron = Neuron(**random_neuron_state(rng=rng))
+                neuron = Neuron(**random_neuron_state())
                 o2.addNeuron(neuron)
                 txn.rollback()
 
@@ -186,8 +184,6 @@ class Organism_test(TestCase):
             self.assertListEqual(current_cell_ids, cell_ids)
 
     def test_save_organism_unused_output_names(self):
-
-        rng: Generator = default_rng(SEED)
 
         engine = create_engine("sqlite://")
         EntityBase.metadata.create_all(engine)
@@ -203,7 +199,7 @@ class Organism_test(TestCase):
                 org_id = UUID(o1.id.hex)
 
                 for n in range(3):
-                    neuron = Neuron(**random_neuron_state(rng=rng))
+                    neuron = Neuron(**random_neuron_state())
                     o1.addNeuron(neuron)
 
                 self.assertEqual(len(o1.unused_output_names), 7)
@@ -215,7 +211,7 @@ class Organism_test(TestCase):
                 self.assertEqual(len(o2.unused_output_names), 7)
 
                 for n in range(5):
-                    neuron = Neuron(**random_neuron_state(rng=rng))
+                    neuron = Neuron(**random_neuron_state())
                     o2.addNeuron(neuron)
 
                 self.assertEqual(len(o2.unused_output_names), 2)
@@ -227,7 +223,7 @@ class Organism_test(TestCase):
                 self.assertEqual(len(o3.unused_output_names), 2)
 
                 for n in range(2):
-                    neuron = Neuron(**random_neuron_state(rng=rng))
+                    neuron = Neuron(**random_neuron_state())
                     o3.addNeuron(neuron)
 
                 txn.rollback()
@@ -239,7 +235,7 @@ class Organism_test(TestCase):
                 self.assertEqual(len(o4.unused_output_names), 2)
 
                 for n in range(2):
-                    neuron = Neuron(**random_neuron_state(rng=rng))
+                    neuron = Neuron(**random_neuron_state())
                     o4.addNeuron(neuron)
 
         with Session(engine) as session:

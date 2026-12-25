@@ -1,4 +1,5 @@
 import unittest
+from numpy.random import default_rng
 from parameterized import parameterized
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -6,9 +7,15 @@ from sqlalchemy.orm import Session
 from ConnectNeurons_test import build_organism
 from roxene import EntityBase
 from roxene.genes import RotateCells
+from roxene.util import set_rng
+
+SEED = 8484856303
 
 
 class RotateCells_test(unittest.TestCase):
+
+    def setUp(self):
+        set_rng(default_rng(SEED))
 
     @parameterized.expand([
         (RotateCells.Direction.FORWARD),

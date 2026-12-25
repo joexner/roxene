@@ -8,7 +8,7 @@ from parameterized import parameterized
 from sqlalchemy.orm import Session
 
 from roxene import InputCell, Neuron, random_neuron_state
-from roxene.util import set_rng
+from roxene.util import get_rng, set_rng
 from tic_tac_toe.util import get_engine
 
 SEED = 732478534
@@ -35,7 +35,7 @@ class Neuron_test(unittest.TestCase):
             hidden_sz,
             feedback_sz):
 
-        neuron = Neuron(**random_neuron_state(input_sz, hidden_sz, feedback_sz, rng=default_rng(SEED)))
+        neuron = Neuron(**random_neuron_state(input_sz, hidden_sz, feedback_sz))
         output_before_update = neuron.get_output()
 
         neuron.update()
@@ -47,7 +47,7 @@ class Neuron_test(unittest.TestCase):
         self.assertFalse(np.array_equal(output_after_first_update, output_after_another_update))
 
     def test_check_math_linear(self):
-        neuron: Neuron = Neuron(**random_neuron_state(1, 1, 1, rng=default_rng(SEED)))
+        neuron: Neuron = Neuron(**random_neuron_state(1, 1, 1))
 
         initial_input_val = neuron.input.numpy()[0]
         initial_feedback_val = neuron.feedback.numpy()[0]
@@ -82,7 +82,7 @@ class Neuron_test(unittest.TestCase):
             feedback_sz,
     ):
 
-        rng = default_rng(seed=SEED)
+        rng = get_rng()
 
         initial_value = {
             "input": rng.uniform(low=-1., high=1., size=(input_sz)),

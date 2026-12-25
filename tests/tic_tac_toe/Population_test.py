@@ -2,7 +2,7 @@ import logging
 import unittest
 import uuid
 
-from numpy.random import default_rng, Generator
+from numpy.random import default_rng
 from sqlalchemy.orm import sessionmaker
 
 from roxene import Organism
@@ -92,7 +92,6 @@ class Population_test(unittest.TestCase):
 
     def test_sample_basic(self):
         """Test basic sampling without idle restriction"""
-        rng: Generator = default_rng(SEED)
         engine = get_engine()
         seshmaker = sessionmaker(engine)
         pop = Population()
@@ -116,7 +115,6 @@ class Population_test(unittest.TestCase):
 
     def test_sample_all_organisms(self):
         """Test sampling all available organisms"""
-        rng: Generator = default_rng(SEED)
         engine = get_engine()
         seshmaker = sessionmaker(engine)
         pop = Population()
@@ -136,7 +134,6 @@ class Population_test(unittest.TestCase):
 
     def test_sample_insufficient_candidates(self):
         """Test sampling when not enough organisms available"""
-        rng: Generator = default_rng(SEED)
         engine = get_engine()
         seshmaker = sessionmaker(engine)
         pop = Population()
@@ -154,7 +151,6 @@ class Population_test(unittest.TestCase):
             self.assertIn("not enough candidates", str(context.exception))
 
     def test_add_and_sample_non_idle(self):
-        rng: Generator = default_rng(SEED)
         engine = get_engine()
         seshmaker = sessionmaker(engine)
         pop: Population = Population()
@@ -173,7 +169,6 @@ class Population_test(unittest.TestCase):
 
 
     def test_sample_idle(self):
-        rng: Generator = default_rng(SEED)
         engine = get_engine()
         seshmaker = sessionmaker(engine)
         with seshmaker() as session:
